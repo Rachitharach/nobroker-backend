@@ -161,11 +161,11 @@ Promise.all([
   Property.find(filter)
   .sort({ createdAt: -1 })
   .then((properties) => {
-    console.log("MATCHING PROPERTY COUNT:", properties.length);
-    console.log(
-      "MATCHING PROPERTY TITLES:",
-      properties.map((p) => p.title)
-    );
+    // console.log("MATCHING PROPERTY COUNT:", properties.length);
+    // console.log(
+    //   "MATCHING PROPERTY TITLES:",
+    //   properties.map((p) => p.title)
+    // );
 
     res.status(200).json({
       success: true,
@@ -187,3 +187,4 @@ Property.countDocuments({})
     // console.log("TOTAL PROPERTIES IN BACKEND:", count);
   })
   .catch((err) => console.log(err.message));
+

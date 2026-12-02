@@ -10,7 +10,7 @@ const paymentRoutes = require("./routes/paymentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const meetingRoutes = require("./routes/meetingRoutes")
 const { stripeWebhook } = require("./controllers/paymentController");
-
+const chatRoutes = require("./routes/chatRoutes");
 
 const app = express();
 
@@ -51,6 +51,8 @@ app.use("/api/admin", adminRoutes);
 // Meeting routes
 app.use("/api/meetings", meetingRoutes);
 
+//chatai
+app.use("/api/chat", chatRoutes);
 // app.post(
 //     "/api/payment/stripe-webhook",
 //     express.raw({ type: "application/json" }),
