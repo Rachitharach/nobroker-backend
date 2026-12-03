@@ -1,21 +1,21 @@
 
-name: NoBroker Backend CI/CD
+name: NoBroker Frontend CI/CD
 
 on:
   push:
     branches:
-      - backend
+      - frontend
 
 jobs:
   build:
-    name: Build Backend
+    name: Build Frontend
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -23,8 +23,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Build frontend
+        run: npm run build
+
+      - name: Upload dist folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist/
+
   test:
-    name: Test Backend
+    name: Test Frontend
     runs-on: ubuntu-latest
     needs: build
 
@@ -32,57 +41,29 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Check server syntax
-        run: node --check server.js
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-      - name: Check controller syntax
-        run: |
-          find controllers routes models middleware -name "*.js" \
-            -type f -print0 2>/dev/null |
-          xargs -0 -r -n1 node --check
+      - name: Install dependencies
+        run: npm ci
 
-  docker:
-    name: Build Docker Image
-    runs-on: ubuntu-latest
-    needs: test
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build Docker image
-        run: docker build -t nobroker-backend:latest .
+      - name: Check frontend build
+        run: npm run build
 
   deploy:
-    name: Deploy to AWS EC2
-    runs-on: ubuntu-latest
-    needs: docker
+    name: Deploy to Frontend EC2
+    runs-on: self-hosted
+    needs: [build, test]
 
     steps:
-      - name: Deploy backend
-        uses: appleboy/ssh-action@v1.2.0
+      - name: Download build files
+        uses: actions/download-artifact@v4
         with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            set -e
-            cd /home/ec2-user/nobroker-backend
+          name: frontend-dist
+          path: dist/
 
-            git fetch origin backend
-            git reset --hard origin/backend
-
-            sudo docker build -t nobroker-backend:latest .
-
-            sudo docker stop nobroker-api || true
-            sudo docker rm nobroker-api || true
-
-            sudo docker run -d \
-              --name nobroker-api \
-              --restart unless-stopped \
-              -p 5000:5000 \
-              --env-file .env \
-              nobroker-backend:latest
-
-            sudo docker ps
-            sudo docker logs --tail 30 nobroker-api
+      - name: Deploy to Nginx
+        run: |
+          sudo rsync -av --delete dist/ /usr/share/nginx/html/
