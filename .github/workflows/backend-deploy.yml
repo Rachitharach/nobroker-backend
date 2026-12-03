@@ -1,5 +1,5 @@
 
-name: Deploy NoBroker Backend
+name: NoBroker Backend CI/CD
 
 on:
   push:
@@ -7,17 +7,66 @@ on:
       - backend
 
 jobs:
-  deploy:
+  build:
+    name: Build Backend
     runs-on: ubuntu-latest
 
     steps:
-      - name: Deploy backend to EC2
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+  test:
+    name: Test Backend
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check server syntax
+        run: node --check server.js
+
+      - name: Check controller syntax
+        run: |
+          find controllers routes models middleware -name "*.js" \
+            -type f -print0 2>/dev/null |
+          xargs -0 -r -n1 node --check
+
+  docker:
+    name: Build Docker Image
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t nobroker-backend:latest .
+
+  deploy:
+    name: Deploy to AWS EC2
+    runs-on: ubuntu-latest
+    needs: docker
+
+    steps:
+      - name: Deploy backend
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -e
             cd /home/ec2-user/nobroker-backend
 
             git fetch origin backend
@@ -35,4 +84,5 @@ jobs:
               --env-file .env \
               nobroker-backend:latest
 
-            sudo docker image prune -f
+            sudo docker ps
+            sudo docker logs --tail 30 nobroker-api
