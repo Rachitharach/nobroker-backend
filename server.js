@@ -14,8 +14,21 @@ const chatRoutes = require("./routes/chatRoutes");
 
 const app = express();
 
+const allowedOrigins = [
+    "http://localhost:5173",
+    "http://13.206.62.97"
+];
+
 app.use(cors({
-    origin: "http://localhost:5173",
+    origin: function (origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+        } else {
+            callback(new Error("Not allowed by CORS"));
+        }
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"]
 }));
 
 // Stripe webhook - register BEFORE express.json()
