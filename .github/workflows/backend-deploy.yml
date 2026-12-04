@@ -1,3 +1,46 @@
+
+name: NoBroker Backend CI/CD
+
+on:
+  push:
+    branches:
+      - backend
+
+jobs:
+  build:
+    name: Build Backend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+  test:
+    name: Test Backend
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check server syntax
+        run: node --check server.js
+
+      - name: Check controller syntax
+        run: |
+          find controllers routes models middleware -name "*.js" \
+            -type f -print0 2>/dev/null |
+          xargs -0 -r -n1 node --check
+
   docker:
     name: Build Docker Image
     runs-on: self-hosted
