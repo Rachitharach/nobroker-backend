@@ -330,7 +330,192 @@ function getMyListings(req, res) {
     });
 }
 
+
+// UPDATE AN EXISTING PROPERTY
+function updatePostProperty(req, res) {
+  const propertyId = req.params.id;
+  const ownerPhone = req.user?.phone;
+
+  // Get property details sent by frontend
+  let formData;
+
+  try {
+    formData = JSON.parse(req.body.propertyData || "{}");
+  } catch (error) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid property data."
+    });
+  }
+
+  const {
+    category,
+    listingType,
+    city,
+    contact,
+    ...details
+  } = formData;
+
+  if (!ownerPhone) {
+    return res.status(401).json({
+      success: false,
+      message: "Please log in to update your property."
+    });
+  }
+
+  // Validate required fields
+  if (
+    !category ||
+    !listingType ||
+    !city ||
+    !contact?.name ||
+    !contact?.email ||
+    !contact?.mobile ||
+    !details.location ||
+    !details.address ||
+    !details.description ||
+    details.price === "" ||
+    details.price === undefined
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Please provide all required property details."
+    });
+  }
+
+  // Convert listing type
+  let adType = listingType;
+
+  if (listingType === "Resale") {
+    adType = "Buy";
+  } else if (
+    listingType === "PG/Hostel" ||
+    listingType === "Flatmates"
+  ) {
+    adType = "Rent";
+  }
+
+  // First find the existing property belonging to this owner
+  Property.findOne({
+    _id: propertyId,
+    ownerPhone
+  })
+    .then((existingProperty) => {
+      if (!existingProperty) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you are not authorized to update it."
+        });
+      }
+
+      // Upload new images if the user selected any
+      const files = req.files || [];
+
+      return Promise.all(files.map(uploadToCloudinary))
+        .then((uploadedImages) => {
+
+          const updateData = {
+            ...details,
+
+            title:
+              details.title ||
+              `${category} property in ${details.location}`,
+
+            type: category,
+            adType,
+            category,
+            listingType,
+            city,
+            contact,
+
+            ownerName: contact.name,
+            ownerPhone,
+
+            apartmentType: details.apartmentType,
+            bhkType: details.bhkType,
+            furnishing: details.furnishing,
+            commercialType: details.commercialType,
+
+            plotArea: toOptionalNumber(details.plotArea),
+            plotType: details.plotType,
+
+            location: details.location,
+            locality: details.location,
+            address: details.address,
+
+            propertyType:
+              category === "Residential"
+                ? details.apartmentType
+                : category === "Commercial"
+                  ? details.commercialType
+                  : "Land/Plot",
+
+            floor: details.floor,
+            availableFrom: details.availableFrom,
+            area: toOptionalNumber(details.area),
+            bathrooms: toOptionalNumber(details.bathrooms),
+            price: toOptionalNumber(details.price),
+            description: details.description,
+
+            // Preserve old images if no new images are uploaded
+            images:
+              uploadedImages.length > 0
+                ? uploadedImages
+                : existingProperty.images || [],
+
+            status: "Approved",
+            isActive: true
+          };
+
+          // Remove undefined fields so they don't overwrite old values
+          Object.keys(updateData).forEach((key) => {
+            if (updateData[key] === undefined) {
+              delete updateData[key];
+            }
+          });
+
+          // Update the SAME MongoDB document
+          return Property.findOneAndUpdate(
+            {
+              _id: propertyId,
+              ownerPhone
+            },
+            {
+              $set: updateData
+            },
+            {
+              new: true,
+              runValidators: true
+            }
+          );
+        });
+    })
+    .then((updatedProperty) => {
+      // If the property wasn't found, the response was already sent
+      if (!updatedProperty) {
+        return;
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Property updated successfully!",
+        property: updatedProperty
+      });
+    })
+    .catch((error) => {
+      console.error("Error updating property:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to update property.",
+        error: error.message
+      });
+    });
+}
+
+
 module.exports = {
   createPostProperty,
-  getMyListings
+  getMyListings,
+  updatePostProperty
 };

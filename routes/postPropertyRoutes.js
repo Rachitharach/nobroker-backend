@@ -4,6 +4,7 @@ const router = express.Router();
 const {
   createPostProperty,
   getMyListings,
+  updatePostProperty
 } = require("../controllers/postPropertyController");
 
 const authMiddleware = require("../middleware/authMiddlewaree");
@@ -18,6 +19,14 @@ router.post(
   authMiddleware,
   upload.array("images", 10),
   createPostProperty
+);
+
+// Update an existing property
+router.put(
+  "/:id",
+  authMiddleware,
+  upload.array("images", 10),
+  updatePostProperty
 );
 
 module.exports = router;
