@@ -6,6 +6,15 @@ const Property = require("../models/Property");
 const OLLAMA_URL = process.env.OLLAMA_URL || "http://127.0.0.1:11434";
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "llama3.2";
 
+// // AI provider configuration
+// const AI_PROVIDER = process.env.AI_PROVIDER || "groq";
+
+
+
+// Groq
+// const GROQ_API_KEY = process.env.GROQ_API_KEY;
+// const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
+
 const CITIES = [
     "Bangalore",
     "Mumbai",
@@ -47,6 +56,8 @@ const callOllama = (messages, format) => {
         return content.trim();
     });
 };
+
+
 
 // Validate Ollama's extracted filters
 const validateFilters = (data = {}) => {
