@@ -89,15 +89,15 @@ jobs:
             sudo docker stop nobroker-api || true
             sudo docker rm nobroker-api || true
 
+
             echo "Starting updated backend..."
             sudo docker run -d \
               --name nobroker-api \
               --restart unless-stopped \
               --network host \
               --env-file /home/ec2-user/nobroker-backend/.env \
-              -e OLLAMA_URL=http://127.0.0.1:11435 \
-              -e OLLAMA_MODEL=llama3.2 \
               nobroker-backend:latest
+
 
             echo "Checking deployment..."
             sleep 5
